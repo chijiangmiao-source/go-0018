@@ -1,0 +1,36 @@
+:root {
+  color-scheme: dark;
+  font-family: Inter, "Noto Sans SC", system-ui, sans-serif;
+  background: #071019;
+  color: #dbe8ef;
+  --panel: #0d1a24;
+  --line: #1d3543;
+  --cyan: #59e1d0;
+  --amber: #ffbd61;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 80% 0, #123348, transparent 32%), #071019; }
+header { padding: 28px 4vw 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: end; }
+h1, h2 { margin: 5px 0; font-weight: 650; letter-spacing: -.02em; }
+h1 { font-size: clamp(26px, 4vw, 46px); }
+h2 { font-size: 20px; }
+.eyebrow { color: #7e9dad; font: 11px ui-monospace, monospace; letter-spacing: .16em; }
+.health { border: 1px solid var(--line); border-radius: 999px; padding: 8px 13px; color: var(--amber); font: 12px ui-monospace, monospace; }
+.health.ready { color: var(--cyan); border-color: #27695f; }
+main { display: grid; grid-template-columns: minmax(280px, .8fr) 1.2fr; gap: 16px; padding: 16px 4vw 40px; }
+.panel { background: #0d1a24; border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+.detail-panel { grid-column: 1 / -1; }
+form { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-top: 16px; }
+label { color: #8ba5b3; font-size: 12px; }
+input { width: 100%; margin-top: 5px; padding: 9px; color: #eaf5f7; background: #08131c; border: 1px solid #29404d; border-radius: 7px; }
+button { border: 0; border-radius: 7px; padding: 10px 14px; font-weight: 700; background: var(--cyan); color: #05201d; cursor: pointer; }
+button.secondary { color: #b9d0da; background: #162a36; }
+form button { grid-column: 1 / -1; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 13px; color: #a9c2cd; background: #07121a; border-radius: 8px; font: 12px/1.55 ui-monospace, monospace; }
+.section-head { display: flex; align-items: center; justify-content: space-between; }
+.events { display: grid; gap: 9px; margin-top: 16px; }
+.event { width: 100%; text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 5px; color: #dcebf0; background: #10232e; border: 1px solid #213d4b; }
+.event small { display: block; color: #809ca9; font-family: ui-monospace, monospace; }
+.state { color: var(--cyan); font-family: ui-monospace, monospace; }
+@media (max-width: 780px) { main { grid-template-columns: 1fr; } .detail-panel { grid-column: auto; } form { grid-template-columns: 1fr; } }
+
