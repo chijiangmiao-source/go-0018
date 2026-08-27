@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>低轨星窗避碰裁决台</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <div><span class="eyebrow">GROUND WINDOW / DETERMINISTIC ARBITRATION</span><h1>低轨星窗避碰裁决台</h1></div>
+    <div id="health" class="health">正在连接…</div>
+  </header>
+  <main>
+    <section class="panel create-panel">
+      <h2>创建会合事件</h2>
+      <form id="create-form">
+        <label>事件标识<input name="event_id" value="LEO-DEMO-001" required></label>
+        <label>主星<input name="primary_satellite_id" value="SAT-A" required></label>
+        <label>伴星<input name="secondary_satellite_id" value="SAT-B" required></label>
+        <label>收集起点（秒后）<input name="collect_delay" type="number" value="-60"></label>
+        <label>裁决截止（秒后）<input name="deadline_delay" type="number" value="120"></label>
+        <label>上注结束（秒后）<input name="uplink_delay" type="number" value="900"></label>
+        <label>预报最大年龄（秒）<input name="forecast_age" type="number" value="600"></label>
+        <label>授权阈值（ppb）<input name="threshold" type="number" value="100000"></label>
+        <button type="submit">建立收集窗口</button>
+      </form>
+      <pre id="action-result" aria-live="polite">等待操作</pre>
+    </section>
+    <section class="panel timeline-panel">
+      <div class="section-head">
+        <div><span class="eyebrow">LIVE DATABASE STATE</span><h2>事件时间线</h2></div>
+        <button id="refresh" class="secondary">刷新</button>
+      </div>
+      <div id="events" class="events"></div>
+    </section>
+    <section class="panel detail-panel">
+      <div class="section-head"><div><span class="eyebrow">FROZEN EVIDENCE / DECISION</span><h2>裁决详情</h2></div></div>
+      <pre id="detail">选择一个事件查看持久化状态、冻结轮次、原因码与授权摘要。</pre>
+    </section>
+  </main>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
+
