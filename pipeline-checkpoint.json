@@ -1,7 +1,7 @@
 {
   "schema": "go-task-monitor/pipeline-checkpoint",
   "version": 1,
-  "publishedAt": "2026-08-28T03:30:12.843Z",
+  "publishedAt": "2026-08-28T03:31:51.802Z",
   "jobId": "pipeline-20260827080928-618e01d0",
   "repository": "https://github.com/chijiangmiao-source/go-0018",
   "cloneUrl": "https://github.com/chijiangmiao-source/go-0018.git",
@@ -213,7 +213,7 @@
           "httpapi.(*Server).ready"
         ],
         "failure_mechanism": "`adjudication.(*Engine).Recover` 在校验已授权事件时收到 `Store.Authorization` 返回的 `ERR_AUTHORIZATION_DIGEST_MISMATCH`，却把这一数据库完整性错误降级为普通事件隔离并继续执行；随后它无条件调用 `recovered.Store(true)` 并返回成功，因此 `main.run` 会启动 `RunScanner`，而 `Engine.Ready` 也会放行 `/health/ready`。正因为全局恢复失败没有沿启动链路传播，公开健康接口才会在授权数据已损坏时错误报告服务可用。",
-        "reproduction_evidence": "先用服务初始化 `/tmp/protocol-recovery-auth-618e01d0.db`，再插入一个 `state=AUTHORIZED` 的事件及 `canonical_payload=payload`、`package_digest=not-the-payload-digest` 的授权包。重新启动后依次输出“isolated event CORRUPT-AUTH during recovery: ERR_AUTHORIZATION_DIGEST_MISMATCH”、“startup recovery complete: recovered=0 isolated=1”和“listening on http://invalid”，证明恢复返回成功并进入了扫描器及监听启动阶段。使用无端口的无效地址确保没有建立监听器。定向搜索发现 `TestRestartRecoveryDoesNotDuplicateAuthorization` 仅验证摘要正确的单授权包重启，`frontend_contract_test.go` 也只验证正常恢复后的 ready 响应，没有测试要求损坏摘要仍然就绪。",
+        "reproduction_evidence": "先用服务初始化 `<local-path>`，再插入一个 `state=AUTHORIZED` 的事件及 `canonical_payload=payload`、`package_digest=not-the-payload-digest` 的授权包。重新启动后依次输出“isolated event CORRUPT-AUTH during recovery: ERR_AUTHORIZATION_DIGEST_MISMATCH”、“startup recovery complete: recovered=0 isolated=1”和“listening on http://invalid”，证明恢复返回成功并进入了扫描器及监听启动阶段。使用无端口的无效地址确保没有建立监听器。定向搜索发现 `TestRestartRecoveryDoesNotDuplicateAuthorization` 仅验证摘要正确的单授权包重启，`frontend_contract_test.go` 也只验证正常恢复后的 ready 响应，没有测试要求损坏摘要仍然就绪。",
         "success_criteria": "授权包摘要不匹配、数据库整体损坏或模式不支持时，`Recover` 必须返回错误并保持恢复状态未完成，截止扫描器不得启动，`/health/ready` 必须返回不可用；普通的单事件可恢复裁决失败仍应被隔离而不阻塞其他事件，有效数据库重启后仍只保留一个授权包且摘要不变。",
         "runtime_mechanisms": [
           "persistence_recovery_or_replay",
