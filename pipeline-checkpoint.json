@@ -1,0 +1,627 @@
+{
+  "schema": "go-task-monitor/pipeline-checkpoint",
+  "version": 1,
+  "publishedAt": "2026-08-28T03:27:09.969Z",
+  "jobId": "pipeline-20260827080928-618e01d0",
+  "repository": "https://github.com/chijiangmiao-source/go-0018",
+  "cloneUrl": "https://github.com/chijiangmiao-source/go-0018.git",
+  "checkpointBranch": "pipeline-checkpoint",
+  "taskType": "bugfix",
+  "workflowVersion": 3,
+  "workflowPolicyVersion": 4,
+  "bugfixRepairPolicyVersion": 1,
+  "verificationPolicyVersion": 5,
+  "verificationCoveragePolicyVersion": 0,
+  "submissionPlatformPolicyVersion": 1,
+  "projectQualityPolicyVersion": 3,
+  "projectPackagePolicyVersion": 3,
+  "request": {
+    "bugCount": 10,
+    "bugPolicyVersion": 4,
+    "frontendRequired": true,
+    "maxTrajectoryAttempts": 3,
+    "projectBrief": "面向低轨卫星编队在地面站短暂可见窗口内完成避碰指令裁决的流程：系统接收同一会合事件的轨道预报版本、碰撞概率区间、候选机动方案和卫星健康快照，允许多个测轨源并发更新，在截止时刻冻结证据，校验预报新鲜度与方案约束，选出唯一可执行机动并生成不可变的上注授权包；若证据不足或状态恶化，则确定性地转入保持、重新评估或终止。核心组件不超过 6 个：事件状态机、预报版本仓、方案约束校验器、并发裁决器、授权包存储、服务接口。验收标准不超过 8 条：事件严格经历收集中、待裁决、已授权、保持或终止状态；测轨更新以来源序号、幂等键和乐观版本控制处理重复与竞争；所有时间窗口使用可注入时钟；采用整数定标量和明确舍入规则计算风险排序；过期预报、矛盾健康快照、不可行方案、非法迁移及持久化冲突返回稳定可断言错误；冻结后迟到数据不得改变授权包；重启后不会重复裁决或生成不同摘要；公开测试使用固定轨道样例、伪时钟、临时数据库、并发屏障和确定性哈希复现全部结果。项目需实现可编译运行的 Go 后端，生产 Go 代码不少于 2000 行、目标约 2500 行并控制在 2000—3000 行附近，至少 20 个生产 Go 文件，并可从同一初始 main 划分 10 个独立 Bug 分支。",
+    "projectDomain": "aerospace-marine",
+    "projectTier": "standard",
+    "repository": "https://github.com/chijiangmiao-source/go-0018",
+    "repositoryName": "go-0018",
+    "repositoryOwner": "chijiangmiao-source",
+    "taskType": "bugfix",
+    "cloneUrl": "https://github.com/chijiangmiao-source/go-0018.git"
+  },
+  "project": {
+    "project_slug": "leo-conjunction-uplink-arbiter",
+    "title": "低轨星窗避碰裁决与上注授权系统",
+    "overview": "实现一个面向低轨卫星编队会合事件的单体 Web 系统。系统在事件收集期并发接收多测轨源的轨道预报、碰撞概率区间、候选机动方案及卫星健康快照；到达裁决截止时刻后，以数据库事务冻结证据快照，验证预报新鲜度、健康一致性、机动约束和剩余上注窗口，再通过整数定标算法产生授权、保持、重新评估或终止结论。授权结果写入只追加存储，包含完整证据清单和确定性摘要，迟到数据只能作为审计记录，不能改变已冻结快照。后端使用 Go、标准 HTTP 路由和 SQLite 持久化，提供嵌入式静态前端；前端使用 TypeScript 与固定版本构建工具，提交 package.json 和锁文件并支持离线确定性构建。生产 Go 代码规划为约 24—28 个文件、2200—2800 行，分布于 cmd/server、internal/domain、internal/store、internal/validation、internal/adjudication、internal/httpapi 六个目录；页面与前端构建产物不计入 Go 行数。初始主线应具备清晰依赖边界和稳定错误契约，以便从同一 main 独立派生十个 Bug 分支，分别覆盖序号竞争、幂等误判、版本冲突、时钟边界、舍入错误、陈旧预报、健康矛盾、非法迁移、冻结后污染和重启重复授权。",
+    "project_summary": "基于 Go 实现的航天海事避碰裁决 Web 项目，一款后端服务，在地面站短暂可见窗口内冻结多源轨道证据、确定性选择唯一机动并生成不可变上注授权包。",
+    "project_tier": "standard",
+    "project_type": "web",
+    "frontend_required": true,
+    "components": [
+      "事件状态机：定义 COLLECTING、PENDING_DECISION、AUTHORIZED、HOLD、TERMINATED 状态、允许迁移、冻结轮次、重评上限和稳定领域错误；负责确保每次迁移携带预期版本并写入审计记录。",
+      "预报版本仓：基于 SQLite 保存事件、分来源预报版本、风险区间、健康快照、候选方案、幂等记录和冻结证据清单；实现事务、来源序号比较、乐观锁、只追加历史及启动恢复查询。",
+      "方案约束校验器：验证预报新鲜度、风险区间、健康快照一致性、燃料与脉冲预算、姿态与禁推窗口、执行准备时间和上注期限，输出按固定顺序排列的原因码。",
+      "并发裁决器：协调截止扫描、单事件互斥与数据库竞争，使用整数定标量排名候选方案，确定授权、保持、重评或终止结果，并确保重试与重启不会改变选择。",
+      "授权包存储：规范化序列化冻结证据与裁决结果，生成 SHA-256 摘要，强制事件级唯一性和不可变写入，支持摘要复验及审计链查询。",
+      "服务接口：提供 JSON HTTP API、后台截止扫描器、健康检查和真实单页控制台；页面可创建事件、上传固定格式证据、查看冻结清单、裁决原因、授权摘要及恢复状态。"
+    ],
+    "component_traceability": [
+      "事件状态机对应状态迁移、重评和终态规则，主要由 state_machine_test.go 及非法迁移 HTTP 测试覆盖。",
+      "预报版本仓对应多源序号、幂等、乐观锁、冻结清单和重启恢复，由 forecast_store_test.go、freeze_test.go、recovery_test.go 覆盖。",
+      "方案约束校验器对应新鲜度、健康一致性、窗口、燃料、脉冲和姿态规则，由 validation_test.go 与 scaling_test.go 覆盖。",
+      "并发裁决器对应注入时钟、整数排名、唯一选择和竞争收敛，由 adjudication_test.go、freeze_test.go 及 recovery_test.go 覆盖。",
+      "授权包存储对应规范化哈希、只追加约束、事件唯一性及摘要复验，由 authorization_test.go 和 recovery_test.go 覆盖。",
+      "服务接口对应 JSON API、错误契约、恢复健康状态及真实前端，由 http_api_test.go 和 frontend_contract_test.go 覆盖。"
+    ],
+    "business_flows": [
+      "创建会合事件：操作者提交事件标识、两颗编队卫星、收集开始时间、裁决截止时间、上注窗口结束时间、预报最大年龄及风险阈值。服务校验时间顺序后创建 COLLECTING 状态和初始乐观版本号；同一事件标识重复创建返回稳定冲突错误。",
+      "并发收集证据：各测轨源按事件、来源标识和单调来源序号上传预报版本，并携带全局幂等键与预期事件版本。相同幂等键和相同规范化载荷返回原结果；相同键不同载荷返回幂等键复用错误；落后或重复来源序号不替换当前版本；并发写入仅有一个事务提交，其他请求获得可重试的版本冲突。候选方案和健康快照采用相同幂等与乐观控制规则。",
+      "冻结事件：后台截止扫描器或显式裁决请求通过可注入时钟确认 now 大于等于裁决截止时间，并在单个事务中把状态从 COLLECTING 迁移为 PENDING_DECISION、记录 frozen_at、冻结事件版本以及各类证据行的确定性排序清单。两个并发冻结者只能有一个成功，失败者读取并复用既有冻结结果。",
+      "校验证据：裁决器只读取冻结清单。每颗卫星必须存在截止前的健康快照；参与裁决的预报必须在截止时刻仍满足最大年龄；不同来源对卫星身份、轨道历元或健康关键字段存在不可调和矛盾时，不允许授权。候选方案必须满足剩余燃料、最大脉冲、姿态模式、禁推时间段、最小执行准备时间及上注窗口等约束。",
+      "确定性裁决：所有概率使用十亿分之一整数，速度增量使用微米每秒，燃料使用毫克，时间使用 Unix 纳秒。十进制定标采用十进制字符串解析和四舍五入到偶数；禁止浮点参与排序。可行方案按机动后碰撞概率上界升序、风险下降量降序、燃料消耗升序、执行时间升序、方案标识字节序升序排列，首项成为唯一方案。若首项上界仍超过授权阈值则进入 HOLD 并安排重新评估；若无新鲜预报则 HOLD；若健康状态禁止推力、上注窗口已关闭或事件数据具有不可恢复矛盾则 TERMINATED。",
+      "生成授权包：仅 AUTHORIZED 结果生成一次授权包。包内包含事件与冻结版本、选定方案、执行时间、整数单位参数、所有证据内容摘要、算法版本、裁决时间和前一审计摘要。字段按固定顺序规范化后计算 SHA-256；授权包记录不可更新、不可删除，同一事件受唯一约束保护。状态迁移与包写入必须在同一事务提交。",
+      "保持与重新评估：可恢复性不足产生 HOLD，并记录稳定原因码和 next_evaluation_at。只有补充了更高来源序号的证据且显式开启新一轮收集后，事件版本递增并回到 COLLECTING；原冻结清单永久保留。超过上注窗口、健康恶化为不可执行或达到最大重评次数时转为 TERMINATED。",
+      "重启恢复：启动时执行模式校验，查找处于 PENDING_DECISION 的事件并依据已持久化冻结清单继续裁决；若授权包已经存在，则验证摘要并恢复 AUTHORIZED，而不再次选择或写包。扫描 COLLECTING、HOLD 事件时始终使用注入时钟和事务锁，保证相同数据库与输入得到相同状态及摘要。"
+    ],
+    "data_model": [
+      "conjunction_events：event_id、primary_satellite_id、secondary_satellite_id、collect_from_ns、decision_deadline_ns、uplink_end_ns、forecast_max_age_ns、authorization_threshold_ppb、state、round_no、reevaluation_count、max_reevaluations、next_evaluation_ns、version、created_at_ns、updated_at_ns。",
+      "forecast_versions：forecast_id、event_id、source_id、source_sequence、epoch_ns、valid_until_ns、pre_maneuver_low_ppb、pre_maneuver_high_ppb、payload_digest、accepted_event_version、created_at_ns；对 event_id/source_id/source_sequence 建唯一索引并保留全部历史。",
+      "health_snapshots：snapshot_id、event_id、satellite_id、source_id、source_sequence、observed_at_ns、thruster_enabled、attitude_mode、fuel_mg、max_impulse_um_s、payload_digest、created_at_ns。",
+      "maneuver_candidates：candidate_id、event_id、forecast_id、satellite_id、execute_at_ns、delta_v_um_s、fuel_cost_mg、required_attitude、post_risk_low_ppb、post_risk_high_ppb、constraint_payload、payload_digest、created_at_ns。",
+      "freeze_rounds 与 frozen_evidence：event_id、round_no、frozen_at_ns、frozen_event_version、status；以及 evidence_kind、evidence_id、source_id、source_sequence、content_digest、stable_order。冻结轮次和成员只追加。",
+      "adjudication_results：event_id、round_no、outcome、selected_candidate_id、ordered_reason_codes、algorithm_version、decided_at_ns、result_digest；每轮至多一条。",
+      "authorization_packages：package_id、event_id、round_no、canonical_payload、package_digest、previous_audit_digest、created_at_ns；event_id 唯一，数据库触发器拒绝 UPDATE 和 DELETE。",
+      "idempotency_records 与 audit_entries：幂等键、操作类型、request_digest、response_code、response_body_digest、resource_id、event_version；审计项保存递增序号、事件版本、动作、原因码、前摘要与本摘要。"
+    ],
+    "domain_rules": [
+      "时间规则：collect_from < decision_deadline < uplink_window_end；只有注入时钟达到 decision_deadline 才可冻结，只有计划执行时间和授权提交时间均不晚于 uplink_window_end 才可授权。等于截止时间视为可冻结，等于窗口结束时间仍有效，晚一个纳秒即无效。",
+      "状态规则：正常路径为 COLLECTING→PENDING_DECISION→AUTHORIZED、HOLD 或 TERMINATED；HOLD 可在新证据和重评配额允许时开启新轮次并转回 COLLECTING，也可转为 TERMINATED；AUTHORIZED 与 TERMINATED 为终态。任何其他迁移返回 ERR_ILLEGAL_TRANSITION。",
+      "并发规则：每次写操作必须提交 expected_version。成功后事件版本加一；版本不符返回 ERR_VERSION_CONFLICT。来源序号仅在同一事件和来源内单调增加，较小序号返回 ERR_SOURCE_SEQUENCE_STALE；相同序号同载荷视为重复成功，不同载荷返回 ERR_SOURCE_SEQUENCE_COLLISION。",
+      "幂等规则：幂等键在所有证据写接口间全局唯一，并保存请求类型、规范化请求摘要和首次响应。完全重放返回首次 HTTP 状态、资源标识和事件版本；键相同但请求摘要不同返回 ERR_IDEMPOTENCY_REUSE。",
+      "定标与舍入规则：概率以 0—1000000000 表示闭区间，十进制输入最多接受 12 位小数并按 round-half-to-even 转换；风险下降量为机动前上界减机动后上界。燃料、速度增量和时间均使用有界 int64，运算前检查溢出，任何浮点输入、NaN 表示或越界值返回 ERR_INVALID_SCALED_VALUE。",
+      "冻结规则：每轮冻结清单包含截止前已接受证据的主键、内容摘要和来源序号，按类别、来源、序号、主键排序。冻结后的数据仍可写入历史，但标记为 late_for_round，既不能加入该轮清单，也不能触发授权包重算。",
+      "健康与约束规则：同一卫星在冻结清单内最高序号快照必须唯一；若同一逻辑观测时刻的关键字段互斥，返回 ERR_HEALTH_CONTRADICTION。健康禁止推力、燃料低于方案需求、脉冲超限、姿态不兼容、执行时间落入禁推区间或准备时间不足均使方案不可行，并返回固定排序的原因码。",
+      "结论规则：至少一个可行且机动后风险上界不高于授权阈值时选择排序首项并授权；证据缺失、全部方案暂时不可行或风险仍高时 HOLD；HOLD 以 next_evaluation_at 表达重新评估；健康禁止推力、不可恢复矛盾、窗口关闭或重评次数耗尽时 TERMINATED。"
+    ],
+    "interfaces": [
+      "POST /api/v1/events 创建事件；GET /api/v1/events/{id} 返回当前状态、版本、轮次和关键时间；GET /api/v1/events 按状态分页，排序固定为 deadline、event_id。",
+      "POST /api/v1/events/{id}/forecasts、/health-snapshots、/candidates 接收证据。请求头必须包含 Idempotency-Key 和 If-Match-Version；响应明确 accepted、duplicate、late_for_round 和新事件版本。",
+      "POST /api/v1/events/{id}/freeze 在到达截止后冻结；POST /api/v1/events/{id}/adjudicate 执行或恢复裁决；POST /api/v1/events/{id}/reopen 从 HOLD 开启新轮次。所有接口返回机器可断言的 code、message、event_id、event_version。",
+      "GET /api/v1/events/{id}/freeze-rounds/{round} 返回稳定排序的冻结证据清单；GET /api/v1/events/{id}/decision 返回结果和原因码；GET /api/v1/events/{id}/authorization 返回规范化授权包及摘要。",
+      "GET /api/v1/events/{id}/audit 返回摘要链；GET /health/live 仅检查进程；GET /health/ready 检查数据库模式、写事务和恢复扫描状态。",
+      "GET / 提供真实单页控制台。前端通过上述 API 展示事件时间轴、并发上传结果、冻结证据、约束失败原因和授权摘要；使用 TypeScript、package.json、固定 lockfile、固定 Node 引擎与 npm ci && npm run build，Go 服务以 embed 提供构建产物。"
+    ],
+    "failure_boundaries": [
+      "输入与领域边界：畸形 JSON、未知字段、非法定标数值、风险区间倒置和无效时间顺序在进入事务前拒绝；错误码分别稳定为 ERR_BAD_REQUEST、ERR_INVALID_SCALED_VALUE、ERR_INVALID_RISK_INTERVAL 和 ERR_INVALID_TIME_WINDOW。",
+      "并发写边界：SQLite busy、乐观版本冲突和来源序号碰撞不得被混为内部错误；前两者分别映射为可重试的 ERR_STORE_BUSY、ERR_VERSION_CONFLICT，序号冲突映射为不可重试的 ERR_SOURCE_SEQUENCE_COLLISION。",
+      "冻结事务边界：事件迁移、冻结轮次与全部清单成员必须原子提交；中途失败不得留下 PENDING_DECISION 空清单。重复调用读取已有轮次，不创建第二份冻结清单。",
+      "裁决边界：约束校验和排序是无副作用纯逻辑；持久化结果时再次比较 frozen_event_version。版本或冻结摘要变化返回 ERR_FROZEN_SNAPSHOT_CONFLICT，不得以新数据静默重算。",
+      "授权边界：状态迁移、裁决结果和授权包在同一事务提交；唯一约束冲突后必须读取旧包并比较摘要，相同则视为幂等恢复，不同则返回 ERR_AUTHORIZATION_DIGEST_MISMATCH 并保持原包。",
+      "恢复边界：数据库损坏、模式版本不支持、授权包摘要失败时服务 readiness 失败且不启动截止扫描；单个事件恢复失败写入审计并隔离该事件，不能阻塞其他事件。"
+    ],
+    "test_scenarios": [
+      "state_machine_test.go：验证正常授权路径 COLLECTING→PENDING_DECISION→AUTHORIZED，并确认终态不可迁移。",
+      "state_machine_test.go：缺少新鲜预报时进入 HOLD，写入 next_evaluation_at，补充高序号证据后开启下一轮。",
+      "state_machine_test.go：健康恶化、上注窗口关闭及重评次数耗尽分别确定性进入 TERMINATED。",
+      "forecast_store_test.go：并发屏障同时提交相同 expected_version 的不同来源更新，断言仅一个成功且另一方得到 ERR_VERSION_CONFLICT。",
+      "forecast_store_test.go：相同幂等键与同载荷重放首次响应，相同键不同载荷返回 ERR_IDEMPOTENCY_REUSE。",
+      "forecast_store_test.go：覆盖来源序号落后、同序号同载荷和同序号不同载荷三种结果。",
+      "validation_test.go：伪时钟精确位于截止、预报过期边界和上注结束后一纳秒，验证闭开边界行为。",
+      "validation_test.go：固定健康快照触发矛盾、燃料不足、脉冲超限、姿态不兼容和禁推窗口，并验证原因码固定排序。",
+      "scaling_test.go：验证 12 位小数到 ppb 的 round-half-to-even、正中间值、上下邻值、边界值和 int64 溢出拒绝。",
+      "adjudication_test.go：多个可行方案在风险上界、风险下降、燃料、执行时间及标识上逐层打平，最终仍选择唯一固定方案。",
+      "freeze_test.go：冻结前后用并发屏障提交迟到预报，断言冻结清单成员与摘要不受调度顺序影响。",
+      "authorization_test.go：使用固定证据生成授权包，逐字节断言规范化载荷和已知 SHA-256；尝试 UPDATE、DELETE 均被数据库拒绝。",
+      "recovery_test.go：在已冻结未裁决、已裁决未响应和授权提交后模拟重启，断言恢复状态、包数量和摘要完全一致。",
+      "http_api_test.go：通过 HTTP 完成创建、上传、冻结、裁决和读取授权，验证状态码、稳定错误结构、If-Match-Version 及迟到标志。",
+      "frontend_contract_test.go：检查嵌入页面可访问、静态资源内容类型正确，并用固定 API fixture 验证页面依赖的 JSON 字段契约。"
+    ],
+    "acceptance": [
+      "项目包含可编译运行的 Go 后端和真实 Web 页面；生产 Go 代码至少 20 个文件、2000—3000 有效行且目标约 2500 行，覆盖至少 4 个有实际职责的包；前端包含 package.json、锁文件，并能以固定依赖完成确定性构建。",
+      "事件仅允许规定的 COLLECTING、PENDING_DECISION、AUTHORIZED、HOLD、TERMINATED 迁移；缺证据可保持并安排重评，不可恢复恶化会终止，非法迁移返回稳定错误。",
+      "多测轨源并发更新正确执行来源序号、幂等键与 expected_version 规则；竞争只有一个提交者，完全重放可复现首次响应，所有冲突均有稳定错误码。",
+      "全部时间判断使用可注入时钟；全部风险与约束运算使用整数定标量、溢出检查和 round-half-to-even，固定输入在不同运行中得到相同候选顺序。",
+      "过期预报、矛盾健康快照、不可行方案、非法迁移和持久化竞争均产生规定的可断言错误或原因码，且不会留下部分冻结、部分裁决或部分授权数据。",
+      "截止冻结后到达的任何预报、快照或方案不会进入旧轮次、改变既有决定或改变授权摘要；授权包不可更新、不可删除且每个事件最多一个。",
+      "在冻结、裁决和授权事务边界分别模拟进程重启后，恢复流程不会重复裁决、重复建包或生成不同摘要；相同数据库最终收敛到相同状态。",
+      "公开测试至少分布在 4 个测试文件并包含不少于 12 个用例，统一使用固定轨道样例、伪时钟、临时 SQLite 数据库、并发屏障和确定性哈希；同一初始 main 可独立派生并捕获十类指定 Bug 分支。"
+    ],
+    "uniqueness": "该计划专注于低轨卫星编队在单次地面站可见窗口中的证据冻结与避碰上注授权，把多源测轨序列竞争、整数风险排序、可恢复保持轮次和不可变授权摘要串成一个事务化工作流；其复杂度来自航天时限、并发裁决及重启一致性，而非通用任务管理、告警平台或无关子系统。"
+  },
+  "main": {
+    "branch": "main",
+    "commit": "f42b6ff83abfa09fe961133df1f99ad43ceb103c"
+  },
+  "bugs": [
+    {
+      "bugIndex": 1,
+      "bugSource": "natural",
+      "branch": "bug1_green",
+      "aliasBranch": "BUG_BASE1",
+      "commit": "e9c62bb4944e92711430c002b06a2e78070eb1d8",
+      "userQueryReview": "pending",
+      "discovery": {
+        "found": true,
+        "reason": "自评 5/5。真实的请求取消可以稳定留下已提交的中间状态，后台调度器随后确定性漏扫该状态；它跨越请求 context、冻结事务、状态机和后台恢复路径，且直接影响限时授权。",
+        "bug_id": "concurrency-resources-002",
+        "title": "裁决请求取消后事件会永久停在 PENDING_DECISION",
+        "task_subtype": "运行时异常 / 稳定性修复",
+        "bug_category": "context",
+        "user_query": "到期事件调用 POST /api/v1/events/{id}/adjudicate 时，如果客户端在冻结事务提交后断开，请求会以 context canceled 结束，事件则留在 PENDING_DECISION。服务继续运行并执行多轮截止扫描仍不会生成 decision，只有重启后才会恢复；这会让地面站可见窗口内的授权被无期限搁置。请让运行中的后台流程能够安全续办这种已冻结事件。",
+        "target_files": [
+          "internal/adjudication/scanner.go",
+          "internal/adjudication/arbiter.go",
+          "internal/store/events.go",
+          "internal/httpapi/decisions.go"
+        ],
+        "symbols": [
+          "Engine.Adjudicate",
+          "Engine.adjudicateLocked",
+          "Store.Freeze",
+          "Engine.ScanDue",
+          "Engine.RunScanner",
+          "Store.DueCollecting",
+          "Store.PendingEvents"
+        ],
+        "failure_mechanism": "`Engine.adjudicateLocked` 先通过 `Store.Freeze` 独立提交 COLLECTING 到 PENDING_DECISION 的状态迁移，再继续使用同一个请求 context 加载冻结材料并提交决定。若 context 在两段操作之间取消，后半段返回 context canceled，而冻结事务不会回滚。此后 `Engine.ScanDue` 只调用 `Store.DueCollecting`，完全不查询已经存在的 PENDING_DECISION；因此 `RunScanner` 无论执行多少轮都不会续办该事件，导致 user_query 中的无决定状态一直持续到进程重启。",
+        "reproduction_evidence": "进程内复现创建一个已到截止时间的事件并放入 5000 条证据，在 `Engine.Adjudicate` 运行时观察到冻结事务已把状态提交为 PENDING_DECISION 后立即取消其 context。调用返回 context canceled；随后显式执行 `Engine.ScanDue`，失败集合为空，但事件仍为 PENDING_DECISION 且不存在裁决结果，输出为“request ended with context canceled; deadline scan still left state=PENDING_DECISION”。现有 HTTP 测试只验证显式 freeze 后再成功 adjudicate，恢复测试只验证健康重启，没有要求取消后的运行中扫描保持相反结果。",
+        "success_criteria": "冻结已提交而请求后半段取消时，后台调度器应在服务不重启的情况下最终续办该轮，并且只产生一个确定性 decision 和至多一个 authorization package；必须继续只读取原冻结清单，不纳入迟到证据。正常 COLLECTING 截止扫描、显式 freeze/adjudicate、并发互斥和重启幂等行为均应保留。",
+        "runtime_mechanisms": [
+          "context_cancellation",
+          "timeout_or_background_lifecycle",
+          "state_machine_transition",
+          "error_propagation_or_partial_failure"
+        ],
+        "affected_layers": [
+          "command_or_api",
+          "service_or_orchestration",
+          "domain_state_machine",
+          "persistence_or_transaction",
+          "concurrency_or_scheduler",
+          "external_observable_behavior"
+        ],
+        "state_or_resource_impact": "冻结事务及 frozen_evidence 已持久化，事件状态和版本停在 PENDING_DECISION，但 adjudication_results 与 authorization_packages 均未创建；运行中的扫描 goroutine 永远不会再次选择该事件，剩余上注窗口持续流失。",
+        "difficulty_evidence": "第一环，`Adjudicate` 在一个可取消请求中先提交冻结事务，再进行裁决读取与写入；第二环，取消只终止后半段并留下合法但未完成的 PENDING_DECISION 持久化前缀；第三环，后台扫描器按状态只选择 COLLECTING，导致该前缀无法传播到公开 decision 和 authorization 结果。定位必须串联 HTTP 请求 context、两个事务边界、事件状态机、扫描查询以及重启恢复逻辑；验证还要证明续办不会重复裁决或吸收迟到证据。"
+      },
+      "injectionValidation": {}
+    },
+    {
+      "bugIndex": 2,
+      "bugSource": "natural",
+      "branch": "bug2_green",
+      "aliasBranch": "BUG_BASE2",
+      "commit": "e9c62bb4944e92711430c002b06a2e78070eb1d8",
+      "userQueryReview": "pending",
+      "discovery": {
+        "found": true,
+        "reason": "自评 5/5。该缺陷与项目规范中“授权包摘要失败时 readiness 失败且不启动截止扫描”的要求直接冲突，并已通过损坏授权包后的真实启动流程复现；有效授权包的现有重启测试没有覆盖或要求当前错误行为。",
+        "bug_id": "protocol-recovery-001",
+        "title": "授权包摘要损坏仍被标记为恢复完成并启动服务",
+        "task_subtype": "运行时异常 / 稳定性修复",
+        "bug_category": "error",
+        "user_query": "服务重启时，数据库中有一个摘要校验失败的上注授权包。启动日志虽然报告该事件被隔离，却仍继续启动截止扫描，而且 `/health/ready` 会报告 `ready`。这种授权完整性失败应阻止服务进入就绪状态，同时不能破坏正常事件的重启恢复。",
+        "target_files": [
+          "internal/adjudication/recovery.go",
+          "internal/adjudication/arbiter.go",
+          "cmd/server/main.go",
+          "internal/httpapi/server.go"
+        ],
+        "symbols": [
+          "adjudication.(*Engine).Recover",
+          "adjudication.(*Engine).Ready",
+          "main.run",
+          "httpapi.(*Server).ready"
+        ],
+        "failure_mechanism": "`adjudication.(*Engine).Recover` 在校验已授权事件时收到 `Store.Authorization` 返回的 `ERR_AUTHORIZATION_DIGEST_MISMATCH`，却把这一数据库完整性错误降级为普通事件隔离并继续执行；随后它无条件调用 `recovered.Store(true)` 并返回成功，因此 `main.run` 会启动 `RunScanner`，而 `Engine.Ready` 也会放行 `/health/ready`。正因为全局恢复失败没有沿启动链路传播，公开健康接口才会在授权数据已损坏时错误报告服务可用。",
+        "reproduction_evidence": "先用服务初始化 `/tmp/protocol-recovery-auth-618e01d0.db`，再插入一个 `state=AUTHORIZED` 的事件及 `canonical_payload=payload`、`package_digest=not-the-payload-digest` 的授权包。重新启动后依次输出“isolated event CORRUPT-AUTH during recovery: ERR_AUTHORIZATION_DIGEST_MISMATCH”、“startup recovery complete: recovered=0 isolated=1”和“listening on http://invalid”，证明恢复返回成功并进入了扫描器及监听启动阶段。使用无端口的无效地址确保没有建立监听器。定向搜索发现 `TestRestartRecoveryDoesNotDuplicateAuthorization` 仅验证摘要正确的单授权包重启，`frontend_contract_test.go` 也只验证正常恢复后的 ready 响应，没有测试要求损坏摘要仍然就绪。",
+        "success_criteria": "授权包摘要不匹配、数据库整体损坏或模式不支持时，`Recover` 必须返回错误并保持恢复状态未完成，截止扫描器不得启动，`/health/ready` 必须返回不可用；普通的单事件可恢复裁决失败仍应被隔离而不阻塞其他事件，有效数据库重启后仍只保留一个授权包且摘要不变。",
+        "runtime_mechanisms": [
+          "persistence_recovery_or_replay",
+          "error_propagation_or_partial_failure",
+          "state_machine_transition"
+        ],
+        "affected_layers": [
+          "command_or_api",
+          "service_or_orchestration",
+          "recovery_or_replay",
+          "concurrency_or_scheduler",
+          "external_observable_behavior"
+        ],
+        "state_or_resource_impact": "损坏的 `authorization_packages` 记录仍留在可服务数据库中，同时 `Engine.recovered` 被错误设为真，截止扫描 goroutine 被启动，外部 readiness 状态也被错误发布为可用。",
+        "difficulty_evidence": "第一环，授权读取在持久层重新计算规范载荷摘要并产生完整性错误；第二环，启动恢复层把该错误混入可继续运行的事件隔离结果并错误推进恢复标志；第三环，进程编排和健康接口据此启动后台扫描并对外返回 ready。定位与验证需要同时追踪授权校验、恢复错误分类、原子恢复标志、主进程启动顺序和 HTTP 健康契约，不能只阅读某个局部分支。"
+      },
+      "injectionValidation": {}
+    },
+    {
+      "bugIndex": 3,
+      "bugSource": "natural",
+      "branch": "bug3_green",
+      "aliasBranch": "BUG_BASE3",
+      "commit": "e9c62bb4944e92711430c002b06a2e78070eb1d8",
+      "userQueryReview": "pending",
+      "discovery": {
+        "found": true,
+        "reason": "自评 5/5。`:memory:` 在生产存储入口中被显式特殊处理，且命令行公开提供 `-db` 参数；缺陷在连接池扩容时确定性暴露为状态和模式分裂。仓库测试全部使用临时文件数据库，没有同输入测试要求多个内存连接彼此隔离。",
+        "bug_id": "state-persistence-002",
+        "title": "内存 SQLite 被连接池拆成多个独立数据库",
+        "task_subtype": "运行时异常 / 稳定性修复",
+        "bug_category": "other",
+        "user_query": "使用服务的 `-db :memory:` 模式进行并发 API 操作时，一个请求成功创建事件，另一个并发读取或写入请求却可能返回数据库表不存在；同一进程内已经创建的事件也无法被后续连接看到。内存模式应当让连接池中的所有请求访问同一套模式和事件状态。",
+        "target_files": [
+          "internal/store/store.go"
+        ],
+        "symbols": [
+          "Open",
+          "Store.db"
+        ],
+        "failure_mechanism": "`Open` 对 `:memory:` 直接构造内存 SQLite DSN，同时把 `sql.DB` 的最大连接数设置为 8；SQLite 的普通内存 DSN会为每个物理连接建立独立数据库。迁移只在首个连接上创建模式，因此当并发事务占用该连接、连接池再打开第二个连接时，新连接看到的是空数据库，公开事件读取或写入路径遂返回表不存在，而已提交状态仍只存在于另一个连接。",
+        "reproduction_evidence": "仓库外测试先通过 `Store.Open(\":memory:\")` 成功创建事件，再占用一个数据库事务以模拟并发请求，并从连接池执行 Event 读取；读取稳定失败为 `SQL logic error: no such table: conjunction_events (1)`。这证明成功创建的模式和事件没有在连接池连接间共享。",
+        "success_criteria": "`:memory:` 模式下的迁移、事务和查询必须访问同一个共享内存数据库；并发创建、读取及证据写入不得出现表不存在或状态消失。文件数据库的多连接并发、外键、busy timeout、即时写锁和关闭行为必须保持不变。",
+        "runtime_mechanisms": [
+          "resource_lifecycle",
+          "persistence_recovery_or_replay",
+          "error_propagation_or_partial_failure"
+        ],
+        "affected_layers": [
+          "command_or_api",
+          "persistence_or_transaction",
+          "concurrency_or_scheduler",
+          "resource_lifecycle",
+          "external_observable_behavior"
+        ],
+        "state_or_resource_impact": "SQLite 模式、conjunction_events 及其证据数据被分散到不同物理连接私有的内存数据库中；连接调度决定请求能否看到已提交状态，部分请求直接失去全部表结构。",
+        "difficulty_evidence": "第一环，`Open` 创建普通内存 DSN并配置多连接池；第二环，首连接迁移后的状态不会传播到并发扩出的物理连接；第三环，API 的存储调用被调度到空连接后向客户端暴露表不存在或资源消失。定位需要把 Go `sql.DB` 的连接生命周期、SQLite 内存数据库作用域、迁移事务以及并发 API 调度联系起来，顺序执行一次创建和读取通常复用同一连接而掩盖问题。"
+      },
+      "injectionValidation": {}
+    },
+    {
+      "bugIndex": 4,
+      "bugSource": "natural",
+      "branch": "bug4_green",
+      "aliasBranch": "BUG_BASE4",
+      "commit": "e9c62bb4944e92711430c002b06a2e78070eb1d8",
+      "userQueryReview": "pending",
+      "discovery": {
+        "found": true,
+        "reason": "按后续审阅尺度自评 4/5。缺陷位于并发编排所需的事件互斥资源生命周期，能够通过公开事件操作接口用大量一次性标识稳定放大，并造成进程级不可回收共享状态。",
+        "bug_id": "api-orchestration-003",
+        "title": "一次性事件标识会在服务中永久积累互斥锁",
+        "task_subtype": "运行时异常 / 稳定性修复",
+        "bug_category": "concurrency",
+        "user_query": "连续对大量一次性、并不存在的 event_id 调用 freeze、adjudicate 或 reopen API 时，请求会正常返回未找到，但服务内存会持续增长，处理结束后也不会回落；同一进程运行越久，保留的事件锁越多。请修复这类请求造成的长期资源积累，同时保持同一真实事件的并发操作仍被正确串行化。",
+        "target_files": [
+          "internal/adjudication/arbiter.go",
+          "internal/httpapi/decisions.go",
+          "internal/httpapi/events.go",
+          "internal/httpapi/server.go"
+        ],
+        "symbols": [
+          "Engine.locks",
+          "(*Engine).eventLock",
+          "(*Engine).Freeze",
+          "(*Engine).Adjudicate",
+          "(*Engine).Reopen",
+          "(*Server).freeze",
+          "(*Server).adjudicate",
+          "(*Server).reopen"
+        ],
+        "failure_mechanism": "`(*Engine).eventLock` 在核实事件是否存在之前就对任意 `eventID` 执行 `sync.Map.LoadOrStore`，而 `Freeze`、`Adjudicate` 和 `Reopen` 解锁后都没有删除或引用计数回收该条目。因此即使存储层立即返回 ERR_NOT_FOUND，每个新的公开路径参数仍永久留下一个 `*sync.Mutex`，最终表现为服务内存随无效请求基数单调增长。",
+        "reproduction_evidence": "进程内探针对同一 `Engine` 依次调用 10000 次 `Freeze`，每次使用不同且不存在的事件标识；所有存储操作返回后遍历 `Engine.locks`，实际输出 `retained_event_locks=10000`。这证明锁条目与请求数量一一对应且没有回收。针对 `freeze`、`adjudicate`、`reopen` 和 `eventLock` 的仓库测试检索未发现无效标识或锁生命周期用例，现有 HTTP 测试也未要求保留这些锁。",
+        "success_criteria": "不存在事件和已经完成操作的事件不得在无并发使用者时永久占用互斥锁条目；大量一次性 event_id 请求完成后，锁注册表及相关内存应保持有界。同时，同一事件的并发冻结、裁决与重开仍必须串行化，不得引入数据竞争、重复冻结或重复授权。",
+        "runtime_mechanisms": [
+          "concurrency_race",
+          "resource_lifecycle",
+          "aliasing_or_shared_state_pollution"
+        ],
+        "affected_layers": [
+          "command_or_api",
+          "service_or_orchestration",
+          "concurrency_or_scheduler",
+          "resource_lifecycle",
+          "external_observable_behavior"
+        ],
+        "state_or_resource_impact": "`Engine.locks` 共享映射永久持有每个一次性事件标识字符串及其 `*sync.Mutex`；这些进程内并发资源在请求结束后不可达于业务流程，却仍无法被垃圾回收。",
+        "difficulty_evidence": "第一环是 HTTP 路径中的任意 event_id 进入服务编排；第二环是互斥注册发生在存储存在性检查之前，ERR_NOT_FOUND 只沿调用栈返回而不触发锁条目回收；第三环是 `sync.Map` 持有键和互斥量，使长期公开流量转化为进程内存单调增长。定位与验证需要关联三个 API 入口、共享锁注册时机、错误传播和 Go 对映射引用的垃圾回收语义，并确认修复后仍保留同事件串行化。"
+      },
+      "injectionValidation": {}
+    },
+    {
+      "bugIndex": 5,
+      "bugSource": "natural",
+      "branch": "bug5_green",
+      "aliasBranch": "BUG_BASE5",
+      "commit": "671752e3b443874d7e6750d7707416214c09a396",
+      "userQueryReview": "pending",
+      "discovery": {
+        "found": true,
+        "reason": "自评 4/5。该缺陷位于真实内置控制台到 Go JSON API 的生产路径，整数实验可稳定证明纳秒值发生变化；现有 HTTP 测试由 Go 直接构造 JSON，前端契约测试只检查静态标记，均未要求这种精度损失。",
+        "bug_id": "protocol-recovery-002",
+        "title": "浏览器与 Go API 的 JSON 边界改写 int64 纳秒时间",
+        "task_subtype": "数据正确性 / 数据修复",
+        "bug_category": "other",
+        "user_query": "从内置控制台创建会合事件时，把当前毫秒时间换算成纳秒并叠加表单延迟后，接口返回和详情页中的收集起点、裁决截止或上注结束时间偶尔会偏移 64～128ns。需要保证这些时间在浏览器、JSON API 和持久化之间精确往返，避免截止边界被悄然改写。",
+        "target_files": [
+          "frontend/src/app.ts",
+          "internal/httpapi/web/dist/app.js",
+          "internal/httpapi/codec.go",
+          "internal/httpapi/events.go"
+        ],
+        "symbols": [
+          "create-form submit event listener",
+          "api",
+          "httpapi.decodeJSON",
+          "httpapi.writeJSON",
+          "httpapi.(*Server).createEvent"
+        ],
+        "failure_mechanism": "内置客户端的创建表单处理器先以 `BigInt` 计算纳秒时间，随后对三个时间值调用 `Number`；当前纪元纳秒远大于 JavaScript 的安全整数上限，因此转换时先发生 IEEE-754 舍入，`JSON.stringify` 发送的已经是改写后的数字。`httpapi.decodeJSON` 再把该数字无损解析成 Go `int64` 并交给 `createEvent` 持久化，所以数据库和后续 `writeJSON` 响应都会稳定保存错误值；这就是页面刷新后仍看到偏移时间，并可能改变纳秒级截止判断的原因。",
+        "reproduction_evidence": "在仓库环境执行整数边界实验：将 `1777777777002000000n` 转为 `Number` 后再转回 `BigInt`，结果为 `1777777777001999872`，差值为 `-128`；相邻样本还稳定出现 `-64` 和 `+64`。生产源码和嵌入式构建产物都对 `collect_from_ns`、`decision_deadline_ns`、`uplink_end_ns` 执行相同转换，而 Go 请求结构直接使用 `int64` 接收随后持久化。定向搜索发现 `http_api_test.go` 只从 Go 端编码固定整数，`frontend_contract_test.go` 未断言纳秒往返精度，没有相反预期。",
+        "success_criteria": "浏览器提交和读取所有 int64 纳秒字段时必须采用不会经过 JavaScript `Number` 舍入的传输表示，Go 编解码边界应精确恢复原值，数据库中的三个事件时间与客户端计算值逐位一致；现有时间窗口校验、整数定标、事件创建返回结构及可安全表示的既有请求行为应继续有效。",
+        "runtime_mechanisms": [
+          "numeric_overflow_or_precision",
+          "protocol_or_stream_integrity",
+          "cross_layer_data_flow"
+        ],
+        "affected_layers": [
+          "command_or_api",
+          "transport_or_protocol",
+          "service_or_orchestration",
+          "persistence_or_transaction",
+          "external_observable_behavior"
+        ],
+        "state_or_resource_impact": "`conjunction_events` 中的 `collect_from_ns`、`decision_deadline_ns` 和 `uplink_end_ns` 会持久化为舍入后的值；列表、详情和截止扫描随后都使用这些错误时间，外部客户端也无法从响应中恢复原始纳秒值。",
+        "difficulty_evidence": "第一环，客户端把精确 `BigInt` 纳秒值降为不安全的浮点整数；第二环，JSON 序列化和 Go `int64` 解码把已经舍入的字面量当成合法精确输入并写入 SQLite；第三环，列表响应、详情展示及截止扫描继续消费该持久值。发现并验证缺陷需要联合分析浏览器整数语义、JSON 双向表示、Go 请求模型、数据库字段和扫描器的时间比较，而不是替换一个局部字段或常量。"
+      },
+      "injectionValidation": {}
+    },
+    {
+      "bugIndex": 6,
+      "bugSource": "injected",
+      "branch": "bug6_green",
+      "aliasBranch": "BUG_BASE6",
+      "commit": "cc6baf1aad921ea1a690806988c98b26b6430ee1",
+      "userQueryReview": "pending",
+      "discovery": {
+        "found": true,
+        "reason": "当前 Engine.Adjudicate 通过 eventLock(eventID) 获取同事件互斥锁，并一直持有到 adjudicateLocked 完成，因此并发请求中的后继请求只能读取首个请求已经提交的终态决定。已删除 Adjudicate 内取得、加锁和释放该互斥锁的三行，并保留 adjudicateLocked 的其余逻辑；注入后两个请求可基于同一 PENDING_DECISION 快照分别生成含不同 DecidedAtNS 的决定摘要，后提交者会与已存结果发生冲突。该并发裁决行为未被已检查测试断言，项目测试 go test ./... 已通过。",
+        "bug_id": "bug-006",
+        "title": "并发裁决失去同事件互斥后产生不同决定摘要",
+        "task_subtype": "运行时异常 / 稳定性修复",
+        "bug_category": "concurrency",
+        "user_query": "同一会合事件到达裁决截止后，地面站并发发起两次裁决请求，偶尔只有一个请求成功，另一个却返回冻结快照冲突；随后查询又能看到已经生成的唯一决定。请修复并发裁决无法稳定复用既有结果的问题。",
+        "target_files": [
+          "internal/adjudication/arbiter.go"
+        ],
+        "symbols": [
+          "Engine.Adjudicate",
+          "Engine.eventLock",
+          "Engine.adjudicateLocked"
+        ],
+        "failure_mechanism": "在 Engine.Adjudicate 中删除围绕 adjudicateLocked 的 eventLock 加锁与释放，使同一 eventID 的两个裁决流程能够同时越过状态读取和决定计算。两个流程从同一冻结轮次计算结果，但 RealClock 产生不同的 DecidedAtNS，进而形成不同 ResultDigest；因此首个 CommitDecision 提交后，第二个提交会把合法重试判定为 ERR_FROZEN_SNAPSHOT_CONFLICT，公开并发请求不能收敛到相同响应。",
+        "reproduction_evidence": "通过公开 API 创建并补齐可授权事件，在截止后并发发送两个 POST /api/v1/events/{id}/adjudicate。未修改状态下，事件锁使两个响应均为成功且决定摘要一致；注入后扩大冻结证据数量以保证请求重叠，重复该并发场景时一个响应成功，另一个返回 ERR_FROZEN_SNAPSHOT_CONFLICT，而 GET /api/v1/events/{id}/decision 显示首个结果已持久化。聚焦回归测试可使用并发屏障同时调用公开处理器，并断言两个响应都复用同一 ResultDigest。",
+        "success_criteria": "同一事件的并发裁决必须串行化为一个持久化决定，所有竞争请求均返回同一 outcome、SelectedCandidateID 和 ResultDigest；不同事件仍可并行裁决，已有冻结、授权与终态幂等读取行为保持不变。",
+        "runtime_mechanisms": [
+          "concurrency_race",
+          "transaction_atomicity",
+          "idempotency_or_duplicate_delivery"
+        ],
+        "affected_layers": [
+          "command_or_api",
+          "service_or_orchestration",
+          "concurrency_or_scheduler",
+          "persistence_or_transaction",
+          "external_observable_behavior"
+        ],
+        "state_or_resource_impact": "受影响的是同一 eventID 的进程内互斥状态、adjudication_results 唯一行及其 ResultDigest。数据库最终只保存首个决定，但竞争请求错误地观察到冲突，无法把重复交付收敛为同一公开结果。",
+        "difficulty_evidence": "第一链是 Adjudicate 失去按 eventID 共享的 mutex；第二链是两个流程跨越冻结材料读取、时钟取值和摘要计算后，以不同 ResultDigest 竞争 CommitDecision；第三链是唯一决定虽已落库，后继公开请求却返回 ERR_FROZEN_SNAPSHOT_CONFLICT。定位时必须联合分析服务级锁、SQLite 事务内的既有结果比较以及决定摘要包含 DecidedAtNS 的跨层数据流，不能只阅读一个条件分支。"
+      },
+      "injectionValidation": {
+        "files": [
+          "internal/adjudication/arbiter.go"
+        ],
+        "changedLines": 3,
+        "reviewRequired": false,
+        "reviewReasons": []
+      }
+    },
+    {
+      "bugIndex": 7,
+      "bugSource": "injected",
+      "branch": "bug7_green",
+      "aliasBranch": "BUG_BASE7",
+      "commit": "4d94237d47ba51569509da6acafdf1e5d1b07158",
+      "userQueryReview": "pending",
+      "discovery": {
+        "found": true,
+        "reason": "当前 Store.Freeze 在同一个 SQLite 事务中完成事件从 COLLECTING 到 PENDING_DECISION 的迁移、freeze_rounds 创建、全部 frozen_evidence 写入和 EVIDENCE_FROZEN 审计追加，只有最后一次 Commit 成功后这些状态才同时可见；进程在任意中间位置退出时，SQLite 会回滚整个未提交事务。计划在创建 freeze_rounds 后提前提交，并为证据收集和审计重新开启第二个事务。注入后第一阶段可独立持久化 PENDING_DECISION 和冻结轮次，而第二阶段在进程退出时回滚，恢复流程会把缺少证据成员的轮次当成完整快照继续裁决。定向检查的四个测试文件只覆盖正常冻结、迟到证据排除、授权完整流程、并发版本与表不可变性，没有断言这种部分提交行为。",
+        "bug_id": "bug-013",
+        "title": "冻结事务被拆分后崩溃恢复会裁决空快照",
+        "task_subtype": "数据正确性 / 数据修复",
+        "bug_category": "other",
+        "user_query": "事件已经收齐预报、健康快照和机动方案，地面站调用 freeze 时服务进程意外退出。重启后事件虽然继续完成裁决，冻结清单却变成空集合，最终错误进入 HOLD，而不是依据崩溃前已经接收的材料生成授权。请保证冻结中断后不会恢复出部分快照。",
+        "target_files": [
+          "internal/store/freeze.go",
+          "internal/httpapi/decisions.go"
+        ],
+        "symbols": [
+          "Store.Freeze",
+          "Store.FreezeRound",
+          "Store.LoadFrozenMaterial",
+          "(*Server).freeze",
+          "(*Server).adjudicate"
+        ],
+        "failure_mechanism": "在 Store.Freeze 创建 freeze_rounds 后立即提交包含事件状态迁移的第一事务，再开启第二事务执行证据查询、frozen_evidence 写入和 appendAudit。若进程在第二事务提交前退出，第一事务中的 PENDING_DECISION、版本递增和冻结轮次已经持久化，而第二事务中的证据成员与 EVIDENCE_FROZEN 审计会全部回滚。重启时 Recover 通过 FreezeRound 找到这个表面存在的轮次，LoadFrozenMaterial 将空成员解释为合法冻结材料并继续裁决；因此公开决定接口返回缺少材料导致的 HOLD，而不是使用崩溃前已接收证据得到授权。",
+        "reproduction_evidence": "通过公开 API 创建一个材料足以授权的事件，依次上传预报、两颗卫星的健康快照和大量可行候选，然后调用 POST /api/v1/events/{id}/freeze。注入后可在另一个客户端通过 GET /api/v1/events/{id} 观察到 PENDING_DECISION，而原 freeze 请求仍在写入大量冻结成员；此时终止进程并使用同一数据库重启。随后 GET /api/v1/events/{id}/freeze-rounds/1 返回存在但 evidence 为空的轮次，启动恢复完成后 GET /decision 返回 HOLD。未修改实现不会在冻结成员提交前公开 PENDING_DECISION；中途退出会回滚整个冻结事务，重启后的截止扫描重新构造完整成员并得到 AUTHORIZED。聚焦回归测试可用子进程和大量候选扩大第二阶段窗口，在观察到中间状态后终止进程，并断言重启结果的冻结成员、决定和授权均完整。",
+        "success_criteria": "事件状态迁移、freeze_rounds、全部 frozen_evidence 和 EVIDENCE_FROZEN 审计必须作为一个原子持久化边界提交；冻结期间进程退出后，重启只能看到完整冻结快照，或看到仍为 COLLECTING 的事件并重新冻结，不得裁决部分成员。正常 freeze 的幂等读取、截止时间检查、迟到证据排除、冻结成员稳定顺序、并发版本保护以及后续唯一决定和授权行为均须保持不变。",
+        "runtime_mechanisms": [
+          "transaction_atomicity",
+          "persistence_recovery_or_replay",
+          "state_machine_transition",
+          "panic_or_process_crash",
+          "cross_layer_data_flow"
+        ],
+        "affected_layers": [
+          "command_or_api",
+          "service_or_orchestration",
+          "domain_state_machine",
+          "persistence_or_transaction",
+          "recovery_or_replay",
+          "external_observable_behavior"
+        ],
+        "state_or_resource_impact": "受影响的是 conjunction_events 的 PENDING_DECISION 状态和版本、freeze_rounds 的轮次记录、frozen_evidence 的完整成员集合、audit_entries 的冻结审计以及由该快照生成的 adjudication_results 和 authorization_packages。进程退出会留下已发布状态与缺失证据成员不一致的持久化前缀，恢复后错误决定会继续成为外部可见终态。",
+        "difficulty_evidence": "第一环是 Store.Freeze 把原本单一提交边界拆成状态及轮次先提交、证据成员及审计后提交的两个事务；第二环是进程退出只回滚第二事务，使恢复路径读取到结构存在但内容不完整的 FreezeRound，并由 LoadFrozenMaterial 将其传播为空裁决输入；第三环是启动恢复据此持久化 HOLD，公开冻结清单、决定和授权接口呈现与崩溃前已接收材料不一致的结果。定位和验证必须联合分析 HTTP 冻结生命周期、SQLite 崩溃回滚边界、事件状态机、冻结成员读取、启动重放及裁决规则，单独查看某个状态判断或查询无法解释为何重启成功却产生错误终态。"
+      },
+      "injectionValidation": {
+        "files": [
+          "internal/store/freeze.go"
+        ],
+        "changedLines": 8,
+        "reviewRequired": false,
+        "reviewReasons": []
+      }
+    },
+    {
+      "bugIndex": 8,
+      "bugSource": "injected",
+      "branch": "bug8_green",
+      "aliasBranch": "BUG_BASE8",
+      "commit": "10c545189bcd0bb325e559d0fbc0ba9d656129ee",
+      "userQueryReview": "pending",
+      "discovery": {
+        "found": true,
+        "reason": "当前 Engine.Recover 在模式就绪检查后读取全部 PendingEvents，并逐事件调用 Adjudicate；单事件失败会被隔离，其他事件继续恢复。计划删除 PendingEvents 查询及对应恢复循环，但保留已授权包校验和 recovered 标志设置。注入后启动表面成功，未完成裁决的冻结轮次却无人重放。现有 recovery_test 只覆盖已完成 AUTHORIZED 事件重启，不覆盖 PENDING_DECISION 恢复。",
+        "bug_id": "bug-008",
+        "title": "启动恢复跳过冻结后未裁决事件",
+        "task_subtype": "数据正确性 / 数据修复",
+        "bug_category": "error",
+        "user_query": "事件已经通过冻结接口进入 PENDING_DECISION，但服务在裁决提交前重启。重启后 readiness 正常，事件却一直停在待裁决状态，查询决定返回不存在，后台扫描也没有继续处理它。请恢复这类中断事件的裁决。",
+        "target_files": [
+          "internal/adjudication/recovery.go"
+        ],
+        "symbols": [
+          "Engine.Recover"
+        ],
+        "failure_mechanism": "在 Engine.Recover 中删除 PendingEvents 读取和逐事件 Adjudicate 的恢复循环，使恢复流程只校验已有 AUTHORIZED 包后便设置 recovered。由于 ScanDue 仅选择 COLLECTING，持久化的 PENDING_DECISION 事件既不会被启动恢复重放，也不会被后台扫描接管；因此 readiness 可返回成功，但公开决定接口持续得到 ERR_NOT_FOUND。",
+        "reproduction_evidence": "通过公开 API 创建事件、上传证据并调用 POST /api/v1/events/{id}/freeze，使事件持久化为 PENDING_DECISION，随后在调用裁决前重启服务。当前实现的 Recover 会读取冻结清单并完成决定，重启后 GET /decision 可返回结果；注入后 GET /events/{id} 一直显示 PENDING_DECISION，GET /decision 返回 ERR_NOT_FOUND，即使等待多个扫描周期也不变化。",
+        "success_criteria": "服务启动时必须重放每个 PENDING_DECISION 的既有冻结轮次并持久化唯一决定；单事件失败仍应写入隔离报告且不阻塞其他事件，AUTHORIZED 包校验、recovered/readiness 边界和 COLLECTING 扫描行为保持不变。",
+        "runtime_mechanisms": [
+          "persistence_recovery_or_replay",
+          "state_machine_transition",
+          "error_propagation_or_partial_failure"
+        ],
+        "affected_layers": [
+          "service_or_orchestration",
+          "domain_state_machine",
+          "persistence_or_transaction",
+          "recovery_or_replay",
+          "external_observable_behavior"
+        ],
+        "state_or_resource_impact": "受影响的是 freeze_rounds 中已经持久化的冻结清单、conjunction_events 的 PENDING_DECISION 状态及本应生成的 adjudication_results 行；恢复标志错误地表示启动完成，而事件永久缺少决定。",
+        "difficulty_evidence": "第一链是 Recover 不再枚举 PendingEvents；第二链是 PENDING_DECISION 不符合 DueCollecting 的扫描条件，冻结轮次因而没有任何后续消费者；第三链是 readiness 显示正常，但公开事件与决定接口分别呈现卡住状态和 ERR_NOT_FOUND。定位必须串联启动编排、恢复重放、扫描器状态过滤和持久化状态机，局部查看 Recover 的返回值不足以解释症状。"
+      },
+      "injectionValidation": {
+        "files": [
+          "internal/adjudication/recovery.go"
+        ],
+        "changedLines": 12,
+        "reviewRequired": false,
+        "reviewReasons": []
+      }
+    },
+    {
+      "bugIndex": 9,
+      "bugSource": "injected",
+      "branch": "bug9_green",
+      "aliasBranch": "BUG_BASE9",
+      "commit": "645e5057cc9ac35a82d6a64e3e71e02cc1d20649",
+      "userQueryReview": "pending",
+      "discovery": {
+        "found": true,
+        "reason": "当前 cmd/server.run 在收到终止信号后，以 context.Background() 派生独立的十秒关闭上下文，确保信号造成的 ctx 取消不会立即传播给 http.Server.Shutdown。计划把该父上下文改为已经取消的 ctx；注入后 Shutdown 一进入就返回 context.Canceled，run 随即退出并关闭存储，活动 HTTP 请求无法获得宽限期。已检查测试均不启动命令入口或发送进程信号。",
+        "bug_id": "bug-009",
+        "title": "关闭超时继承已取消上下文导致活动请求被强制中断",
+        "task_subtype": "运行时异常 / 稳定性修复",
+        "bug_category": "context",
+        "user_query": "地面站正在提交一个尚未完成的事件请求时向服务发送 SIGTERM，连接会立刻断开，原本配置的十秒优雅关闭时间没有生效。请确保服务终止时允许正在处理的请求在宽限期内完成。",
+        "target_files": [
+          "cmd/server/main.go"
+        ],
+        "symbols": [
+          "run"
+        ],
+        "failure_mechanism": "在 run 的 ctx.Done 分支中，将 shutdownCtx 的父级从独立的 context.Background() 改成已被信号取消的 ctx。WithTimeout 不会恢复父上下文的有效性，所以 shutdownCtx 创建时已经处于取消状态；因此 server.Shutdown 立即返回 context.Canceled，run 结束后触发 storage.Close，活动请求及其 HTTP 响应在十秒宽限期之前被中断。",
+        "reproduction_evidence": "以公开 server 命令启动服务，建立一个分块缓慢发送 JSON 请求体的 POST /api/v1/events，请求头已发送但处理尚未完成时向进程发送 SIGTERM，随后在十秒内补完合法请求体。当前实现使用独立关闭上下文，处理器可完成并返回 HTTP 响应；注入后连接立即关闭，客户端观察到传输失败且进程提前退出。回归测试可启动真实命令进程和 TCP 客户端，在信号前保持活动请求，并断言宽限期内请求能够完成。",
+        "success_criteria": "SIGTERM 或 SIGINT 到达后，监听器应停止接受新连接，但已有请求可在独立的十秒关闭期限内完成；期限耗尽时仍须终止，正常 ListenAndServe 退出、存储关闭和无活动请求时的快速关闭行为保持不变。",
+        "runtime_mechanisms": [
+          "context_cancellation",
+          "resource_lifecycle",
+          "protocol_or_stream_integrity"
+        ],
+        "affected_layers": [
+          "command_or_api",
+          "transport_or_protocol",
+          "resource_lifecycle",
+          "external_observable_behavior"
+        ],
+        "state_or_resource_impact": "受影响的是 http.Server 的活动连接、正在读取或写回的 HTTP 流、关闭计时器以及请求仍可能使用的 SQLite Store；已取消上下文使这些资源跳过预定的排空生命周期。",
+        "difficulty_evidence": "第一链是关闭上下文继承信号触发后已取消的 ctx；第二链是取消状态立即穿透 WithTimeout，使 Server.Shutdown 不等待活动 handler，并促使 run 返回及 Store.Close；第三链是公开 HTTP 客户端在宽限期内遭遇连接中断。诊断需要跨越 Unix 信号上下文、net/http 的优雅关闭语义、defer 资源释放顺序和传输层表现，不能从单个错误返回分支直接得出。"
+      },
+      "injectionValidation": {
+        "files": [
+          "cmd/server/main.go"
+        ],
+        "changedLines": 2,
+        "reviewRequired": false,
+        "reviewReasons": []
+      }
+    },
+    {
+      "bugIndex": 10,
+      "bugSource": "injected",
+      "branch": "bug10_green",
+      "aliasBranch": "BUG_BASE10",
+      "commit": "ad3f329295b70da2df200a510a352d64ad906944",
+      "userQueryReview": "pending",
+      "discovery": {
+        "found": true,
+        "reason": "当前 Store.Reopen 只验证本轮存在 late_for_round 等于当前轮次的新证据，并推进事件 round_no，不改写证据原有的迟到轮次；随后 Store.Freeze 仅排除 late_for_round 等于新轮次的记录，因此上一轮迟到证据会自然成为新轮冻结材料。计划在 Reopen 成功推进事件后、提交事务前，新增对 forecast_versions、health_snapshots 和 maneuver_candidates 的事务内批量重标记，把本轮迟到记录的 late_for_round 改成下一轮编号。注入后 reopen 仍返回成功，但用于证明可重新评估的新证据会再次被下一轮冻结排除。已检查的 http_api_test.go、freeze_authorization_test.go 和 adjudication_test.go 没有覆盖 reopen 或跨轮次证据晋级。",
+        "bug_id": "bug-011",
+        "title": "重新开启时错误重标迟到证据导致下一轮冻结遗漏",
+        "task_subtype": "数据正确性 / 数据修复",
+        "bug_category": "other",
+        "user_query": "事件首次裁决进入 HOLD 后，地面站补充了更高序号的预报、健康快照和机动方案，reopen 接口也成功开启了下一轮；但下一轮冻结清单仍缺少这些新证据，裁决继续沿用旧材料并再次 HOLD。请修复重新评估时补充证据没有生效的问题。",
+        "target_files": [
+          "internal/store/events.go"
+        ],
+        "symbols": [
+          "Store.Reopen",
+          "Store.Freeze"
+        ],
+        "failure_mechanism": "在 Store.Reopen 推进 conjunction_events 的 round_no 后、事务提交前，新增对 forecast_versions、health_snapshots 和 maneuver_candidates 的批量更新，把 late_for_round 等于旧轮次的记录改写为新轮次。Store.Freeze 会排除 late_for_round 等于当前轮次的证据，所以这些原本应从上一轮迟到集合晋级为可用材料的记录被再次判为迟到；因此公开 reopen 虽然成功，随后 freeze 与 adjudicate 却读取不到促成重新评估的新证据并重复旧决定。",
+        "reproduction_evidence": "通过公开 API 创建允许多次重新评估的事件，提交一组不足以授权的首轮证据，在截止后依次调用 freeze 和 adjudicate 得到 HOLD。随后以递增的 If-Match-Version 和新 Idempotency-Key 上传更高序号且足以授权的预报、两颗卫星健康快照及候选方案，再调用 POST /api/v1/events/{id}/reopen 设置下一截止时间。未修改实现会保留这些记录的上一轮 late_for_round，第二轮 POST /freeze 返回的 evidence 包含全部新 ID，随后 adjudicate 可依据新材料授权；注入后 reopen 仍返回 round_no=2，但第二轮冻结清单遗漏这些 ID，裁决继续得到 HOLD，或在配额耗尽时错误进入 TERMINATED。",
+        "success_criteria": "从 HOLD 成功重新开启后，上一轮标记为迟到且满足更高序号要求的预报、健康快照和候选方案必须进入新轮冻结清单，并参与该轮裁决。既有冻结轮次及其成员保持不可变；真正到达新轮截止之后的证据仍须标记为新轮迟到；版本递增、重新评估配额、幂等响应和无新增证据时拒绝 reopen 的行为保持不变。",
+        "runtime_mechanisms": [
+          "state_machine_transition",
+          "persistence_recovery_or_replay",
+          "cross_layer_data_flow"
+        ],
+        "affected_layers": [
+          "command_or_api",
+          "service_or_orchestration",
+          "domain_state_machine",
+          "persistence_or_transaction",
+          "external_observable_behavior"
+        ],
+        "state_or_resource_impact": "受影响的是三个证据表中 late_for_round 的持久化归属、conjunction_events 的新 round_no、第二轮 frozen_evidence 成员以及由该冻结材料生成的 adjudication_results。事件状态已推进到新轮，但促成推进的证据资格被错误延后，造成冻结快照和最终决定与已接收数据不一致。",
+        "difficulty_evidence": "第一链是 Reopen 在同一事务内推进事件轮次后，又把三类上一轮迟到证据的 late_for_round 污染为新轮编号；第二链是后续 Freeze 根据当前 round_no 跨表筛选材料时统一排除这些记录，LoadFrozenMaterial 与验证器因而只能看到旧证据；第三链是公开 reopen 显示成功而第二轮冻结清单缺项，adjudicate 继续 HOLD 或错误终止。定位和验证必须联合分析证据写入时的迟到标记、HOLD 到 COLLECTING 的状态迁移、跨轮冻结筛选以及裁决消费路径，不能仅阅读 Reopen 的成功返回分支。"
+      },
+      "injectionValidation": {
+        "files": [
+          "internal/store/events.go"
+        ],
+        "changedLines": 8,
+        "reviewRequired": false,
+        "reviewReasons": []
+      }
+    }
+  ]
+}
